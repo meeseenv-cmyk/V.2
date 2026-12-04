@@ -1,0 +1,1986 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>จดหมายถึงป๊า</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;500;600;700&family=Sarabun:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #09070a;
+      color: #fff8eb;
+      font-family: 'Sarabun', 'IBM Plex Sans Thai', sans-serif;
+      touch-action: manipulation;
+    }
+
+    /* Canvas พื้นหลังและฉากหลัก (ซอง / กระถางพุทธรักษา / ละอองแสง) */
+    #sceneCanvas {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      display: block;
+      z-index: 1;
+    }
+
+    /* แสงวาบสีทองตอนเปลี่ยนฉาก */
+    #lightFlash {
+      position: fixed;
+      inset: 0;
+      background: radial-gradient(circle at 50% 45%, rgba(255, 232, 165, 0.92) 0%, rgba(255, 196, 95, 0.45) 42%, rgba(12, 9, 6, 0) 78%);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.85s ease;
+      z-index: 25;
+    }
+
+    #lightFlash.burst {
+      opacity: 1;
+    }
+
+    /* ปุ่มเปิด-ปิดเสียงเล็กๆ มุมขวาบน */
+    #soundToggle {
+      position: fixed;
+      top: max(16px, env(safe-area-inset-top, 16px));
+      right: 16px;
+      width: 42px;
+      height: 42px;
+      border-radius: 50%;
+      border: 1px solid rgba(255, 224, 155, 0.34);
+      background: rgba(18, 13, 10, 0.58);
+      color: #ffefc8;
+      font-size: 18px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      z-index: 40;
+      transition: opacity 0.25s ease, transform 0.2s ease;
+    }
+
+    #soundToggle:active { transform: scale(0.92); }
+    #soundToggle.muted { opacity: 0.48; }
+
+    /* =====================================================================
+       ฉากที่ 1: UI หน้าซองจดหมาย
+       ===================================================================== */
+    #scene1UI {
+      position: fixed;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: space-between;
+      padding: max(44px, env(safe-area-inset-top, 44px)) 24px max(48px, env(safe-area-inset-bottom, 48px));
+      pointer-events: none;
+      z-index: 10;
+      transition: opacity 0.7s ease, transform 0.7s ease;
+    }
+
+    #scene1UI.hide {
+      opacity: 0;
+      transform: scale(1.03);
+      pointer-events: none;
+    }
+
+    .s1-badge {
+      padding: 6px 18px;
+      border-radius: 999px;
+      border: 1px solid rgba(255, 218, 145, 0.35);
+      background: rgba(24, 18, 12, 0.55);
+      color: #f8deaa;
+      font-size: clamp(14px, 3.8vw, 16px);
+      font-weight: 500;
+      letter-spacing: 0.04em;
+    }
+
+    .s1-bottom {
+      text-align: center;
+      margin-bottom: 4vh;
+    }
+
+    .s1-prompt {
+      font-size: clamp(28px, 7.2vw, 38px);
+      font-weight: 700;
+      color: #fff6df;
+      line-height: 1.35;
+      text-shadow: 0 3px 16px rgba(0, 0, 0, 0.92), 0 0 28px rgba(255, 206, 112, 0.42);
+      animation: softPulse 2.8s ease-in-out infinite;
+    }
+
+    .s1-sub {
+      margin-top: 10px;
+      font-size: clamp(16px, 4.4vw, 19px);
+      color: rgba(255, 232, 185, 0.82);
+      text-shadow: 0 2px 10px rgba(0, 0, 0, 0.9);
+    }
+
+    @keyframes softPulse {
+      0%, 100% { opacity: 0.92; transform: translateY(0); }
+      50% { opacity: 1; transform: translateY(-4px); }
+    }
+
+    /* =====================================================================
+       ฉากที่ 2: UI รดน้ำดอกพุทธรักษา
+       ===================================================================== */
+    #scene2UI {
+      position: fixed;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: space-between;
+      padding: max(36px, env(safe-area-inset-top, 36px)) 20px max(28px, env(safe-area-inset-bottom, 28px));
+      pointer-events: none;
+      opacity: 0;
+      z-index: 12;
+      transition: opacity 0.8s ease;
+    }
+
+    #scene2UI.show {
+      opacity: 1;
+    }
+
+    .s2-top {
+      text-align: center;
+      background: linear-gradient(to bottom, rgba(9, 7, 10, 0.72) 0%, rgba(9, 7, 10, 0) 100%);
+      padding: 8px 16px 18px;
+      border-radius: 20px;
+      width: min(94vw, 520px);
+    }
+
+    .s2-title {
+      font-size: clamp(26px, 6.8vw, 35px);
+      font-weight: 700;
+      color: #fff6dd;
+      line-height: 1.35;
+      text-shadow: 0 3px 14px rgba(0, 0, 0, 0.95), 0 0 22px rgba(255, 204, 102, 0.35);
+    }
+
+    .s2-dots {
+      display: flex;
+      justify-content: center;
+      gap: 14px;
+      margin-top: 14px;
+    }
+
+    .s2-dot {
+      width: 15px;
+      height: 15px;
+      border-radius: 50%;
+      border: 2px solid rgba(255, 224, 152, 0.65);
+      background: rgba(255, 224, 152, 0.12);
+      transition: background 0.4s ease, transform 0.4s ease, box-shadow 0.4s ease;
+    }
+
+    .s2-dot.filled {
+      background: #ffd966;
+      border-color: #fff4c4;
+      transform: scale(1.18);
+      box-shadow: 0 0 14px rgba(255, 215, 95, 0.85);
+    }
+
+    .s2-bottom {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 1vh;
+    }
+
+    #waterBtn {
+      pointer-events: auto;
+      min-width: min(76vw, 290px);
+      padding: 16px 34px;
+      border-radius: 999px;
+      border: 2px solid rgba(255, 236, 175, 0.82);
+      background: linear-gradient(135deg, #2d7db8 0%, #1c5a8c 100%);
+      color: #ffffff;
+      font-family: 'Sarabun', 'IBM Plex Sans Thai', sans-serif;
+      font-size: clamp(23px, 5.8vw, 27px);
+      font-weight: 700;
+      letter-spacing: 0.03em;
+      cursor: pointer;
+      box-shadow: 0 8px 28px rgba(0, 0, 0, 0.58), 0 0 24px rgba(105, 195, 255, 0.36);
+      transition: transform 0.18s ease, opacity 0.4s ease, background 0.3s ease;
+    }
+
+    #waterBtn:active {
+      transform: scale(0.95);
+    }
+
+    #waterBtn:disabled {
+      opacity: 0.58;
+      cursor: default;
+    }
+
+    #waterStatus {
+      font-size: clamp(17px, 4.5vw, 20px);
+      font-weight: 500;
+      color: #ffeab8;
+      text-shadow: 0 2px 10px rgba(0, 0, 0, 0.95);
+      min-height: 28px;
+    }
+
+    /* =====================================================================
+       ฉากที่ 3: จดหมาย + รูปความทรงจำวิ๊งๆ กระจายรอบๆ (เลื่อนอ่านได้ลื่นๆ บนมือถือ)
+       ===================================================================== */
+    #scene3UI {
+      position: fixed;
+      inset: 0;
+      z-index: 20;
+      overflow-y: auto;
+      -webkit-overflow-scrolling: touch;
+      touch-action: pan-y;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 1.2s ease;
+      background: radial-gradient(circle at 50% 24%, rgba(56, 38, 16, 0.44) 0%, rgba(10, 8, 10, 0.72) 65%, rgba(6, 5, 8, 0.88) 100%);
+    }
+
+    #scene3UI.show {
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    .s3-wrap {
+      width: min(94vw, 600px);
+      margin: 0 auto;
+      padding: max(46px, env(safe-area-inset-top, 46px)) 8px max(48px, env(safe-area-inset-bottom, 48px));
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+
+    /* แถวรูปความทรงจำแบบดวงแสงฟุ้งวิ๊ง (ไม่ใช่กรอบสี่เหลี่ยม) */
+    .memory-cluster {
+      position: relative;
+      width: 100%;
+      height: clamp(165px, 42vw, 215px);
+      margin-bottom: 10px;
+    }
+
+    .memory-cluster.bottom-cluster {
+      margin-top: 14px;
+      margin-bottom: 18px;
+      height: clamp(165px, 42vw, 215px);
+    }
+
+    .mem-orb {
+      position: absolute;
+      border-radius: 50%;
+      padding: 5px;
+      background: radial-gradient(circle, rgba(255, 232, 162, 0.55) 0%, rgba(255, 198, 98, 0.16) 62%, rgba(255, 198, 98, 0) 76%);
+      box-shadow: 0 0 32px rgba(255, 206, 105, 0.34);
+      opacity: 0;
+      transform: translateY(18px) scale(0.88);
+      transition: opacity 1.1s ease, transform 1.1s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    #scene3UI.show .mem-orb {
+      opacity: 1;
+      transform: translateY(0) scale(1);
+    }
+
+    /* ตำแหน่งกระจายอย่างเป็นธรรมชาติ + จังหวะลอยไม่พร้อมกัน */
+    .mem-orb.pos-1 {
+      width: clamp(134px, 35vw, 166px);
+      height: clamp(134px, 35vw, 166px);
+      left: 5%;
+      top: 10px;
+      transition-delay: 0.25s;
+      animation: orbFloatA 5.8s ease-in-out infinite 1.3s;
+    }
+
+    .mem-orb.pos-2 {
+      width: clamp(122px, 32vw, 154px);
+      height: clamp(122px, 32vw, 154px);
+      right: 6%;
+      top: 32px;
+      transition-delay: 0.55s;
+      animation: orbFloatB 6.4s ease-in-out infinite 1.6s;
+    }
+
+    .mem-orb.pos-3 {
+      width: clamp(126px, 33vw, 158px);
+      height: clamp(126px, 33vw, 158px);
+      left: 8%;
+      top: 24px;
+      transition-delay: 0.85s;
+      animation: orbFloatB 6.1s ease-in-out infinite 1.9s;
+    }
+
+    .mem-orb.pos-4 {
+      width: clamp(136px, 35vw, 168px);
+      height: clamp(136px, 35vw, 168px);
+      right: 5%;
+      top: 6px;
+      transition-delay: 1.1s;
+      animation: orbFloatA 5.5s ease-in-out infinite 2.1s;
+    }
+
+    @keyframes orbFloatA {
+      0%, 100% { transform: translateY(0px); }
+      50% { transform: translateY(-7px); }
+    }
+
+    @keyframes orbFloatB {
+      0%, 100% { transform: translateY(0px); }
+      50% { transform: translateY(6px); }
+    }
+
+    /* ขอบภาพละลายฟุ้งนุ่มๆ + มีประกายวิ๊งรอบดวงภาพ */
+    .mem-orb-inner {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      border-radius: 50%;
+      overflow: hidden;
+      border: 1.5px solid rgba(255, 236, 185, 0.65);
+      background: radial-gradient(circle at 38% 32%, rgba(255, 224, 145, 0.26) 0%, rgba(56, 36, 18, 0.78) 100%);
+      -webkit-mask-image: radial-gradient(circle, #000 66%, rgba(0,0,0,0.85) 84%, rgba(0,0,0,0) 100%);
+      mask-image: radial-gradient(circle, #000 66%, rgba(0,0,0,0.85) 84%, rgba(0,0,0,0) 100%);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+    }
+
+    .mem-orb-inner img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+
+    /* กล่องตัวอย่างเมื่อยังไม่ได้อัปรูปจริง (หายไปเองเมื่อใส่ไฟล์รูป) */
+    .mem-placeholder {
+      padding: 12px;
+      color: #ffebc2;
+      font-size: 13.5px;
+      line-height: 1.4;
+      opacity: 0.9;
+    }
+
+    .mem-placeholder span {
+      display: block;
+      font-size: 24px;
+      margin-bottom: 4px;
+    }
+
+    /* ดาววิ๊ง 4 แฉกประดับรอบดวงภาพความทรงจำ */
+    .orb-sparkle {
+      position: absolute;
+      width: 18px;
+      height: 18px;
+      pointer-events: none;
+      animation: twinkleSpark 2.4s ease-in-out infinite;
+    }
+
+    .orb-sparkle::before,
+    .orb-sparkle::after {
+      content: '';
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      background: #fff6cf;
+      border-radius: 999px;
+      box-shadow: 0 0 10px rgba(255, 224, 128, 0.95);
+      transform: translate(-50%, -50%);
+    }
+
+    .orb-sparkle::before { width: 100%; height: 2.2px; }
+    .orb-sparkle::after  { width: 2.2px; height: 100%; }
+
+    .orb-sparkle.s-a { top: 2px; right: 8px; animation-delay: 0s; }
+    .orb-sparkle.s-b { bottom: 8px; left: 4px; width: 13px; height: 13px; animation-delay: 1.1s; }
+
+    @keyframes twinkleSpark {
+      0%, 100% { opacity: 0.35; transform: scale(0.72); }
+      50% { opacity: 1; transform: scale(1.15); }
+    }
+
+    /* การ์ดจดหมาย (เน้นตัวหนังสือใหญ่ อ่านสบายตาสำหรับพ่อ) */
+    .letter-card {
+      width: 100%;
+      padding: clamp(24px, 6vw, 36px) clamp(20px, 5.5vw, 34px);
+      border-radius: 26px;
+      border: 1.5px solid rgba(255, 224, 152, 0.42);
+      background: linear-gradient(160deg, rgba(28, 21, 16, 0.88) 0%, rgba(16, 13, 12, 0.94) 100%);
+      box-shadow: 0 20px 55px rgba(0, 0, 0, 0.65), 0 0 38px rgba(255, 198, 92, 0.14);
+      text-align: left;
+      opacity: 0;
+      transform: translateY(20px);
+      transition: opacity 1.1s ease 0.2s, transform 1.1s ease 0.2s;
+    }
+
+    #scene3UI.show .letter-card {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    .letter-heading {
+      font-size: clamp(27px, 7vw, 36px);
+      font-weight: 700;
+      color: #ffe399;
+      margin-bottom: 18px;
+      text-align: center;
+      text-shadow: 0 0 18px rgba(255, 206, 102, 0.35);
+    }
+
+    .letter-divider {
+      width: 72px;
+      height: 2px;
+      margin: 0 auto 20px;
+      border-radius: 2px;
+      background: linear-gradient(90deg, transparent, rgba(255, 218, 128, 0.85), transparent);
+    }
+
+    .letter-body {
+      font-size: clamp(20.5px, 5.3vw, 24px);
+      font-weight: 500;
+      line-height: 1.85;
+      color: #fffaf0;
+      letter-spacing: 0.01em;
+    }
+
+    .letter-body p {
+      margin-bottom: 16px;
+    }
+
+    .letter-body p:last-child {
+      margin-bottom: 0;
+    }
+
+    /* แคปชั่นปิดท้ายเด่นๆ */
+    .closing-caption {
+      margin-top: 6px;
+      text-align: center;
+      font-size: clamp(32px, 8.5vw, 44px);
+      font-weight: 700;
+      color: #ffe494;
+      text-shadow: 0 4px 18px rgba(0, 0, 0, 0.92), 0 0 28px rgba(255, 204, 92, 0.52);
+      letter-spacing: 0.03em;
+      opacity: 0;
+      transform: translateY(14px);
+      transition: opacity 1.2s ease 1.1s, transform 1.2s ease 1.1s;
+    }
+
+    #scene3UI.show .closing-caption {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    /* ปุ่มดูอีกรอบเล็กๆ จางๆ ด้านล่างสุด ไม่รบกวนสายตา */
+    #replayLink {
+      margin-top: 28px;
+      padding: 10px 22px;
+      border-radius: 999px;
+      border: 1px solid rgba(255, 224, 155, 0.25);
+      background: rgba(20, 15, 12, 0.45);
+      color: rgba(255, 232, 185, 0.72);
+      font-family: 'Sarabun', 'IBM Plex Sans Thai', sans-serif;
+      font-size: 16px;
+      cursor: pointer;
+      transition: background 0.25s ease, color 0.25s ease;
+    }
+
+    #replayLink:active {
+      background: rgba(255, 210, 120, 0.2);
+      color: #fff6df;
+    }
+  </style>
+</head>
+<body>
+  <canvas id="sceneCanvas"></canvas>
+  <div id="lightFlash"></div>
+
+  <button id="soundToggle" type="button" aria-label="เปิดหรือปิดเสียง">🔊</button>
+
+  <!-- ฉากที่ 1: ซองจดหมายในแสงไฟสลัว -->
+  <div id="scene1UI">
+    <div class="s1-badge">๕ ธันวาคม • วันพ่อแห่งชาติ</div>
+    <div class="s1-bottom">
+      <div class="s1-prompt">ป๊าลองกดเปิดดูสิ</div>
+      <div class="s1-sub">( แตะที่ซองจดหมายได้เลยครับ )</div>
+    </div>
+  </div>
+
+  <!-- ฉากที่ 2: รดน้ำดอกพุทธรักษา -->
+  <div id="scene2UI">
+    <div class="s2-top">
+      <div class="s2-title">ป๊าช่วยถังรดน้ำก่อน</div>
+      <div class="s2-dots">
+        <span class="s2-dot" id="dot1"></span>
+        <span class="s2-dot" id="dot2"></span>
+        <span class="s2-dot" id="dot3"></span>
+      </div>
+    </div>
+
+    <div class="s2-bottom">
+      <button id="waterBtn" type="button">💧 รดน้ำ</button>
+      <div id="waterStatus">กดรดน้ำให้ครบ 3 ครั้งนะป๊า</div>
+    </div>
+  </div>
+
+  <!-- ฉากที่ 3: จดหมาย + รูปความทรงจำวิ๊งๆ กระจายรอบๆ -->
+  <div id="scene3UI">
+    <div class="s3-wrap">
+      <!-- รูปความทรงจำด้านบน 2 ดวง -->
+      <div class="memory-cluster top-cluster">
+        <div class="mem-orb pos-1" data-photo-slot="0">
+          <div class="mem-orb-inner"></div>
+          <span class="orb-sparkle s-a"></span>
+          <span class="orb-sparkle s-b"></span>
+        </div>
+        <div class="mem-orb pos-2" data-photo-slot="1">
+          <div class="mem-orb-inner"></div>
+          <span class="orb-sparkle s-a"></span>
+          <span class="orb-sparkle s-b"></span>
+        </div>
+      </div>
+
+      <!-- เนื้อหาจดหมาย -->
+      <article class="letter-card">
+        <h1 class="letter-heading">สุขสันต์วันพ่อนะป๊า</h1>
+        <div class="letter-divider"></div>
+        <div class="letter-body">
+          <p>ขอบคุณที่คอยดูแลและเหนื่อยเพื่อถังกับน้องๆมาตลอดนะครับ</p>
+          <p>ถึงถังอาจจะไม่ค่อยได้พูดบ่อยๆ แต่ก็เห็นทุกอย่างที่ป๊าทำให้เสมอเด้อ</p>
+          <p>ขอให้ป๊าสุขภาพแข็งแรง ไม่ปวดไม่เมื่อย อยู่ด้วยกันไปนานๆ เด้อครับ</p>
+        </div>
+      </article>
+
+      <!-- รูปความทรงจำด้านล่าง 2 ดวง -->
+      <div class="memory-cluster bottom-cluster">
+        <div class="mem-orb pos-3" data-photo-slot="2">
+          <div class="mem-orb-inner"></div>
+          <span class="orb-sparkle s-a"></span>
+          <span class="orb-sparkle s-b"></span>
+        </div>
+        <div class="mem-orb pos-4" data-photo-slot="3">
+          <div class="mem-orb-inner"></div>
+          <span class="orb-sparkle s-a"></span>
+          <span class="orb-sparkle s-b"></span>
+        </div>
+      </div>
+
+      <div class="closing-caption">รักพ่อเน้อ 💛</div>
+
+      <button id="replayLink" type="button">↺ ดูใหม่อีกรอบ</button>
+    </div>
+  </div>
+
+  <script>
+    // =========================================================================
+    // ตั้งค่าชื่อไฟล์รูปความทรงจำที่นี่ (อัปโหลดรูปไว้โฟลเดอร์เดียวกับ index.html)
+    // =========================================================================
+    const MEMORY_PHOTOS = [
+      { file: '1.jpg', label: 'ความทรงจำ 1' },
+      { file: '2.jpg', label: 'ความทรงจำ 2' },
+      { file: '3.jpg', label: 'ความทรงจำ 3' },
+      { file: '4.jpg', label: 'ความทรงจำ 4' }
+    ];
+
+    const canvas = document.getElementById('sceneCanvas');
+    const ctx = canvas.getContext('2d');
+    const lightFlash = document.getElementById('lightFlash');
+    const soundToggle = document.getElementById('soundToggle');
+
+    const scene1UI = document.getElementById('scene1UI');
+    const scene2UI = document.getElementById('scene2UI');
+    const scene3UI = document.getElementById('scene3UI');
+
+    const waterBtn = document.getElementById('waterBtn');
+    const waterStatus = document.getElementById('waterStatus');
+    const dots = [
+      document.getElementById('dot1'),
+      document.getElementById('dot2'),
+      document.getElementById('dot3')
+    ];
+    const replayLink = document.getElementById('replayLink');
+
+    let W = 0, H = 0, DPR = 1;
+
+    // สถานะหลัก: 'ENVELOPE' | 'ENVELOPE_OPENING' | 'POT' | 'LETTER'
+    let scene = 'ENVELOPE';
+    let envOpenT = 0;
+
+    // สถานะการรดน้ำ (0 = กระถางเปล่า, 1 = แตกใบ, 2 = ช่อตูม, 3 = บานเต็มที่)
+    let waterStage = 0;
+    let displayGrowth = 0; // ค่าแอนิเมชันลื่นไหล 0..3
+    let isPouring = false;
+    let pourT = 1; // 0..1 แอนิเมชันบัวรดน้ำ
+    let potBounceT = 1;
+    let bloomGlowT = 0;
+    let toLetterTimer = null;
+
+    // สไปรต์ที่ Bake ไว้ครั้งเดียว (ลื่นบนมือถือ 100%)
+    let potSprite = null;
+    let plantSprites = []; // [stage1, stage2, stage3]
+
+    // ละอองแสง หยดน้ำ และประกายดอกไม้
+    let dustMotes = [];
+    let waterDrops = [];
+    let bloomSparks = [];
+
+    // เสียง (Web Audio API)
+    let soundOn = true;
+    let audioCtx = null;
+    let musicTimer = null;
+
+    function mulberry32(seed) {
+      let a = seed >>> 0;
+      return function() {
+        a |= 0; a = (a + 0x6D2B79F5) | 0;
+        let t = Math.imul(a ^ (a >>> 15), 1 | a);
+        t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+        return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+      };
+    }
+
+    function rand(min, max) { return Math.random() * (max - min) + min; }
+    function lerp(a, b, t) { return a + (b - a) * t; }
+    function clamp(v, min, max) { return Math.max(min, Math.min(max, v)); }
+    function easeOutCubic(x) { return 1 - Math.pow(1 - x, 3); }
+    function easeInOutCubic(x) { return x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2; }
+    function easeOutBack(x) { const c1 = 1.5, c3 = c1 + 1; return 1 + c3 * Math.pow(x - 1, 3) + c1 * Math.pow(x - 1, 2); }
+    function rgba(arr, a) { return `rgba(${arr[0]},${arr[1]},${arr[2]},${a})`; }
+
+    // =========================================================================
+    // 1. ระบบเสียงอบอุ่น (เปิดซอง + รดน้ำ + ดอกไม้บาน + กล่องดนตรีหน้าจดหมาย)
+    // =========================================================================
+    function ensureAudio() {
+      if (!soundOn) return null;
+      if (!audioCtx) {
+        const AC = window.AudioContext || window.webkitAudioContext;
+        if (AC) audioCtx = new AC();
+      }
+      if (audioCtx && audioCtx.state === 'suspended') {
+        audioCtx.resume().catch(() => {});
+      }
+      return audioCtx;
+    }
+
+    function playWarmNote(freq, startOffset, duration, vol, type) {
+      const ac = ensureAudio();
+      if (!ac) return;
+      const now = ac.currentTime + startOffset;
+      const osc = ac.createOscillator();
+      const gain = ac.createGain();
+      osc.type = type || 'sine';
+      osc.frequency.setValueAtTime(freq, now);
+
+      gain.gain.setValueAtTime(0.0001, now);
+      gain.gain.exponentialRampToValueAtTime(vol, now + 0.03);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+
+      osc.connect(gain);
+      gain.connect(ac.destination);
+      osc.start(now);
+      osc.stop(now + duration + 0.04);
+    }
+
+    function playEnvelopeOpenSound() {
+      // เสียงระฆังอุ่นไล่ขึ้นเบาๆ ตอนซองจดหมายเปิด
+      const notes = [392.0, 493.88, 587.33, 783.99];
+      notes.forEach((f, i) => playWarmNote(f, i * 0.09, 0.9, 0.055, 'sine'));
+    }
+
+    function playWaterSound(stageNum) {
+      const ac = ensureAudio();
+      if (!ac) return;
+      // เสียงหยดน้ำไหลลงดินเบาๆ 4 หยด
+      for (let i = 0; i < 5; i++) {
+        const now = ac.currentTime + i * 0.11;
+        const osc = ac.createOscillator();
+        const gain = ac.createGain();
+        osc.type = 'sine';
+        const base = rand(360, 520);
+        osc.frequency.setValueAtTime(base, now);
+        osc.frequency.exponentialRampToValueAtTime(base * 1.85, now + 0.09);
+        gain.gain.setValueAtTime(0.0001, now);
+        gain.gain.exponentialRampToValueAtTime(0.038, now + 0.018);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.12);
+        osc.connect(gain);
+        gain.connect(ac.destination);
+        osc.start(now);
+        osc.stop(now + 0.14);
+      }
+
+      // เสียงโน้ตเติบโตไต่สูงขึ้นตามระดับการรดน้ำ
+      if (stageNum === 1) {
+        playWarmNote(523.25, 0.45, 0.8, 0.05, 'triangle');
+        playWarmNote(659.25, 0.62, 0.9, 0.05, 'sine');
+      } else if (stageNum === 2) {
+        playWarmNote(587.33, 0.45, 0.8, 0.05, 'triangle');
+        playWarmNote(783.99, 0.62, 1.0, 0.055, 'sine');
+      } else if (stageNum === 3) {
+        // คอร์ดดอกพุทธรักษาบานสะพรั่ง!
+        const chord = [523.25, 659.25, 783.99, 1046.5, 1318.5];
+        chord.forEach((f, i) => playWarmNote(f, 0.42 + i * 0.1, 1.8, 0.058, 'sine'));
+      }
+    }
+
+    function stopLetterMusic() {
+      if (musicTimer) {
+        clearTimeout(musicTimer);
+        musicTimer = null;
+      }
+    }
+
+    function startLetterMusic() {
+      stopLetterMusic();
+      if (!soundOn) return;
+
+      // ทำนองกล่องดนตรีโทนอบอุ่น ละมุนใจ (F Major)
+      const melody = [
+        { f: 349.23, d: 1.4, t: 0.0,  v: 0.045 }, // F4
+        { f: 440.00, d: 1.4, t: 0.45, v: 0.045 }, // A4
+        { f: 523.25, d: 1.8, t: 0.90, v: 0.052 }, // C5
+        { f: 659.25, d: 1.6, t: 1.50, v: 0.045 }, // E5
+        { f: 587.33, d: 1.9, t: 2.15, v: 0.050 }, // D5
+        { f: 523.25, d: 2.0, t: 2.85, v: 0.048 }, // C5
+
+        { f: 392.00, d: 1.5, t: 3.70, v: 0.042 }, // G4
+        { f: 466.16, d: 1.5, t: 4.15, v: 0.044 }, // Bb4
+        { f: 587.33, d: 1.8, t: 4.65, v: 0.050 }, // D5
+        { f: 523.25, d: 1.6, t: 5.30, v: 0.048 }, // C5
+        { f: 440.00, d: 2.2, t: 5.95, v: 0.048 }, // A4
+
+        { f: 349.23, d: 1.6, t: 6.90, v: 0.044 }, // F4
+        { f: 523.25, d: 1.6, t: 7.45, v: 0.048 }, // C5
+        { f: 587.33, d: 1.7, t: 8.05, v: 0.050 }, // D5
+        { f: 698.46, d: 2.5, t: 8.70, v: 0.052 }, // F5
+        { f: 659.25, d: 2.0, t: 9.55, v: 0.044 }, // E5
+        { f: 523.25, d: 2.6, t: 10.3, v: 0.046 }  // C5
+      ];
+
+      let plays = 0;
+      function schedulePhrase() {
+        if (scene !== 'LETTER' || !soundOn) return;
+        // คอร์ดพื้นนุ่มๆ
+        playWarmNote(174.61, 0.0, 3.8, 0.028, 'sine'); // F3
+        playWarmNote(233.08, 3.7, 3.4, 0.025, 'sine'); // Bb3
+        playWarmNote(196.00, 6.9, 3.6, 0.026, 'sine'); // G3
+        playWarmNote(174.61, 10.2, 3.4, 0.028, 'sine'); // F3
+
+        melody.forEach(n => {
+          playWarmNote(n.f, n.t, n.d, n.v, 'sine');
+          playWarmNote(n.f * 2, n.t + 0.01, n.d * 0.55, n.v * 0.24, 'triangle');
+        });
+
+        plays++;
+        if (plays < 3) {
+          musicTimer = setTimeout(schedulePhrase, 12600);
+        }
+      }
+      schedulePhrase();
+    }
+
+    // =========================================================================
+    // 2. เตรียมรูปความทรงจำในฉากที่ 3 (ถ้ายังไม่ได้อัปรูปจริง จะแสดงดวงแสงตัวอย่าง)
+    // =========================================================================
+    function initMemoryOrbs() {
+      const slots = document.querySelectorAll('[data-photo-slot]');
+      slots.forEach((slotEl) => {
+        const idx = parseInt(slotEl.getAttribute('data-photo-slot'), 10);
+        const cfg = MEMORY_PHOTOS[idx];
+        const inner = slotEl.querySelector('.mem-orb-inner');
+        if (!cfg || !inner) return;
+
+        const placeholderHTML = `<div class="mem-placeholder"><span>✨</span>${cfg.label}<br><small style="opacity:0.75">(${cfg.file})</small></div>`;
+        const img = new Image();
+        img.alt = cfg.label;
+        img.onload = () => {
+          inner.innerHTML = '';
+          inner.appendChild(img);
+        };
+        img.onerror = () => {
+          inner.innerHTML = placeholderHTML;
+        };
+        inner.innerHTML = placeholderHTML;
+        img.src = cfg.file;
+      });
+    }
+
+    // =========================================================================
+    // 3. BAKE กระถางดินเผาใบใหญ่ (พื้นผิวอบอุ่น + ขอบแสงสลัว)
+    // =========================================================================
+    function bakeTerracottaPot() {
+      const rng = mulberry32(31415);
+      const S = 1.5;
+      const pw = 360, ph = 250;
+      const off = document.createElement('canvas');
+      off.width = Math.round(pw * S);
+      off.height = Math.round(ph * S);
+      const c = off.getContext('2d');
+      c.scale(S, S);
+
+      const cx = pw * 0.5;
+      const rimY = 58;
+      const botY = 224;
+
+      // เงากระถางบนพื้น
+      c.save();
+      const shG = c.createRadialGradient(cx, botY + 4, 18, cx, botY + 4, 130);
+      shG.addColorStop(0, 'rgba(0, 0, 0, 0.72)');
+      shG.addColorStop(1, 'rgba(0, 0, 0, 0)');
+      c.fillStyle = shG;
+      c.beginPath();
+      c.ellipse(cx, botY + 4, 130, 26, 0, 0, Math.PI * 2);
+      c.fill();
+      c.restore();
+
+      // ตัวกระถางทรงสอบลง
+      c.save();
+      c.beginPath();
+      c.moveTo(cx - 122, rimY + 28);
+      c.lineTo(cx - 88, botY - 8);
+      c.quadraticCurveTo(cx, botY + 20, cx + 88, botY - 8);
+      c.lineTo(cx + 122, rimY + 28);
+      c.closePath();
+
+      const bodyG = c.createLinearGradient(cx - 120, rimY, cx + 120, rimY);
+      bodyG.addColorStop(0, '#4f2416');
+      bodyG.addColorStop(0.28, '#96492e');
+      bodyG.addColorStop(0.55, '#c26842');
+      bodyG.addColorStop(0.82, '#8b3e24');
+      bodyG.addColorStop(1, '#3d1a10');
+      c.fillStyle = bodyG;
+      c.fill();
+
+      c.clip();
+      // เงาใต้ขอบปากกระถาง
+      const lipSh = c.createLinearGradient(0, rimY + 24, 0, rimY + 62);
+      lipSh.addColorStop(0, 'rgba(18, 6, 3, 0.62)');
+      lipSh.addColorStop(1, 'rgba(18, 6, 3, 0)');
+      c.fillStyle = lipSh;
+      c.fillRect(0, rimY + 22, pw, 44);
+
+      // เท็กซ์เจอร์ดินเผาละเอียดแบบ Point-Lines
+      for (let i = 0; i < 1600; i++) {
+        const px = cx - 124 + rng() * 248;
+        const py = rimY + 24 + rng() * 185;
+        c.fillStyle = rng() > 0.5
+          ? `rgba(255, 212, 165, ${0.06 + rng() * 0.14})`
+          : `rgba(38, 12, 6, ${0.08 + rng() * 0.18})`;
+        c.fillRect(px, py, 1.3, 1.3);
+      }
+      c.restore();
+
+      // ขอบปากกระถางหนา (Rim Lip)
+      c.save();
+      c.beginPath();
+      c.moveTo(cx - 140, rimY);
+      c.lineTo(cx - 134, rimY + 34);
+      c.quadraticCurveTo(cx, rimY + 58, cx + 134, rimY + 34);
+      c.lineTo(cx + 140, rimY);
+      c.quadraticCurveTo(cx, rimY + 26, cx - 140, rimY);
+      c.closePath();
+
+      const rimG = c.createLinearGradient(cx - 140, rimY, cx + 140, rimY);
+      rimG.addColorStop(0, '#5a2a19');
+      rimG.addColorStop(0.26, '#b05938');
+      rimG.addColorStop(0.54, '#df8254');
+      rimG.addColorStop(0.84, '#9b482a');
+      rimG.addColorStop(1, '#471e12');
+      c.fillStyle = rimG;
+      c.fill();
+      c.restore();
+
+      // ปากกระถางด้านบน + ดินชุ่มชื้นด้านใน
+      c.save();
+      c.fillStyle = '#a85334';
+      c.beginPath();
+      c.ellipse(cx, rimY, 140, 28, 0, 0, Math.PI * 2);
+      c.fill();
+
+      // แสงริมขอบปากกระถาง
+      c.strokeStyle = 'rgba(255, 214, 158, 0.58)';
+      c.lineWidth = 1.6;
+      c.beginPath();
+      c.ellipse(cx, rimY, 138.5, 26.8, 0, Math.PI * 0.05, Math.PI * 0.95);
+      c.stroke();
+
+      // เนื้อดินด้านในกระถาง
+      const soilG = c.createRadialGradient(cx, rimY + 2, 10, cx, rimY + 2, 128);
+      soilG.addColorStop(0, '#4a3122');
+      soilG.addColorStop(0.7, '#2d1c13');
+      soilG.addColorStop(1, '#1a0f0a');
+      c.fillStyle = soilG;
+      c.beginPath();
+      c.ellipse(cx, rimY + 2, 125, 21, 0, 0, Math.PI * 2);
+      c.fill();
+
+      // เม็ดดินละเอียด
+      for (let i = 0; i < 420; i++) {
+        const a = rng() * Math.PI * 2;
+        const rr = Math.sqrt(rng());
+        const sx = cx + Math.cos(a) * 120 * rr;
+        const sy = rimY + 2 + Math.sin(a) * 18 * rr;
+        c.fillStyle = rng() > 0.55 ? 'rgba(135, 96, 68, 0.42)' : 'rgba(15, 8, 5, 0.55)';
+        c.fillRect(sx, sy, 1.6, 1.4);
+      }
+      c.restore();
+
+      return { img: off, w: pw, h: ph, cx, rimY };
+    }
+
+    // =========================================================================
+    // 4. BAKE ดอกพุทธรักษา Realistic Point-Lines (3 ระยะ: แตกใบ -> ช่อตูม -> บานเหลืองทอง!)
+    //    อ้างอิงเทคนิคจากรูป Lily Point-Lines (จุด 3 มิติ + ขนไหมเรืองแสง + เส้นแนวนอนบางๆ)
+    // =========================================================================
+    function bakeCannaStage(stageLevel) {
+      const rng = mulberry32(9000 + stageLevel * 137);
+      const S = 1.5;
+      const Wb = 380, Hb = 460;
+      const off = document.createElement('canvas');
+      off.width = Math.round(Wb * S);
+      off.height = Math.round(Hb * S);
+      const c = off.getContext('2d');
+      c.scale(S, S);
+
+      const cx = Wb * 0.5;
+      const baseY = Hb - 22; // จุดที่โคนต้นปักลงดินกลางกระถาง
+
+      // เก็บพิกัดขอบเพื่อวาดเส้นแนวนอน Point-Lines แบบรูป Lily Point-Lines
+      const scanPts = [];
+
+      // ฟังก์ชันวาดใบพุทธรักษาใบกว้าง (Broad Tropical Paddle Leaf + Point-Lines!)
+      function drawCannaLeaf(x0, y0, angleFromUp, len, wid, curl, brightMult) {
+        c.save();
+        c.translate(x0, y0);
+        c.rotate(angleFromUp);
+
+        function evalLeaf(u, v) {
+          // ใบพุทธรักษาเรียวโคน อิ่มกว้างช่วงกลาง ปลายแหลมโค้งพริ้ว
+          const halfW = wid * Math.pow(Math.sin(Math.pow(u, 0.72) * Math.PI), 0.78);
+          const curveX = curl * u * u * len * 0.34;
+          const px = curveX + v * halfW;
+          const py = -u * len + Math.abs(v) * halfW * 0.08;
+          return { x: px, y: py };
+        }
+
+        const N = 16;
+        const left = [], right = [];
+        for (let k = 0; k <= N; k++) {
+          const u = k / N;
+          left.push(evalLeaf(u, -1));
+          right.push(evalLeaf(u, 1));
+        }
+
+        c.beginPath();
+        c.moveTo(left[0].x, left[0].y);
+        for (let k = 1; k <= N; k++) c.lineTo(left[k].x, left[k].y);
+        for (let k = N - 1; k >= 0; k--) c.lineTo(right[k].x, right[k].y);
+        c.closePath();
+
+        // พื้นใบสีเขียวมรกต-เขียวตองสมจริง
+        const tip = evalLeaf(1, 0);
+        const lg = c.createLinearGradient(0, 0, tip.x, tip.y);
+        lg.addColorStop(0, `rgb(${Math.round(20 * brightMult)}, ${Math.round(78 * brightMult)}, ${Math.round(32 * brightMult)})`);
+        lg.addColorStop(0.5, `rgb(${Math.round(46 * brightMult)}, ${Math.round(138 * brightMult)}, ${Math.round(52 * brightMult)})`);
+        lg.addColorStop(1, `rgb(${Math.round(112 * brightMult)}, ${Math.round(196 * brightMult)}, ${Math.round(76 * brightMult)})`);
+        c.fillStyle = lg;
+        c.fill();
+
+        c.save();
+        c.clip();
+        // เส้นใบเฉียงขนาน (เอกลักษณ์ของใบพุทธรักษา!)
+        c.strokeStyle = 'rgba(176, 244, 134, 0.24)';
+        c.lineWidth = 0.85;
+        for (let u = 0.1; u < 0.92; u += 0.06) {
+          const m = evalLeaf(u, 0);
+          const lEnd = evalLeaf(Math.min(0.98, u + 0.12), -0.96);
+          const rEnd = evalLeaf(Math.min(0.98, u + 0.12), 0.96);
+          c.beginPath();
+          c.moveTo(m.x, m.y); c.lineTo(lEnd.x, lEnd.y);
+          c.moveTo(m.x, m.y); c.lineTo(rEnd.x, rEnd.y);
+          c.stroke();
+        }
+        // เส้นกลางใบหนาเรืองแสงอ่อนๆ
+        c.strokeStyle = 'rgba(205, 255, 155, 0.55)';
+        c.lineWidth = 2.0;
+        c.beginPath();
+        for (let k = 0; k <= 12; k++) {
+          const m = evalLeaf(k / 12, 0);
+          if (k === 0) c.moveTo(m.x, m.y); else c.lineTo(m.x, m.y);
+        }
+        c.stroke();
+
+        // กลุ่มจุด Point-Lines ละเอียดบนผิวใบ
+        c.globalCompositeOperation = 'lighter';
+        const dotN = Math.round(len * 1.4);
+        for (let i = 0; i < dotN; i++) {
+          const u = rng(), v = rng() * 2 - 1;
+          const pt = evalLeaf(u, v);
+          c.fillStyle = `rgba(${150 + Math.round(rng() * 70)}, 245, ${115 + Math.round(rng() * 60)}, ${0.14 + rng() * 0.34})`;
+          c.fillRect(pt.x, pt.y, 1.1, 1.1);
+        }
+        c.restore();
+
+        // ขอบใบเรืองแสง + เส้นไหมฟุ้งๆ
+        c.save();
+        c.globalCompositeOperation = 'lighter';
+        c.strokeStyle = 'rgba(182, 255, 152, 0.45)';
+        c.lineWidth = 1.0;
+        c.stroke();
+        c.lineWidth = 0.55;
+        for (let h = 0; h < 26; h++) {
+          const u = 0.15 + rng() * 0.85;
+          const side = rng() < 0.5 ? -1 : 1;
+          const pt = evalLeaf(u, side);
+          const hl = 3 + rng() * 7;
+          c.strokeStyle = `rgba(170, 255, 145, ${0.16 + rng() * 0.32})`;
+          c.beginPath();
+          c.moveTo(pt.x, pt.y);
+          c.lineTo(pt.x + side * hl, pt.y - rng() * 4);
+          c.stroke();
+        }
+        c.restore();
+
+        c.restore();
+      }
+
+      // ฟังก์ชันวาดกลีบดอกพุทธรักษาสีเหลืองทอง (Ruffled Asymmetrical Golden Petal + จุดกระส้มแดง + Point-Lines!)
+      function drawCannaPetal(px0, py0, angle, len, wid, ruffleAmp, shadeMult, hasSpeckles) {
+        c.save();
+        c.translate(px0, py0);
+        c.rotate(angle);
+
+        function evalPetal(u, v) {
+          // กลีบพุทธรักษาทรงช้อนกว้าง ขอบพลิ้วหยักนุ่มๆ ปลายมนแหลมนิดๆ
+          const shape = Math.pow(Math.sin(Math.pow(u, 0.65) * Math.PI), 0.72) * (0.45 + 0.55 * Math.pow(u, 0.35));
+          const ruffle = Math.sin(u * 13 + v * 2.5) * ruffleAmp * u * Math.abs(v);
+          const halfW = wid * shape + ruffle;
+          const bendX = Math.sin(u * Math.PI * 0.7) * wid * 0.16;
+          return {
+            x: bendX + v * halfW,
+            y: -u * len
+          };
+        }
+
+        const N = 18;
+        const left = [], right = [];
+        for (let k = 0; k <= N; k++) {
+          const u = k / N;
+          left.push(evalPetal(u, -1));
+          right.push(evalPetal(u, 1));
+        }
+
+        c.beginPath();
+        c.moveTo(left[0].x, left[0].y);
+        for (let k = 1; k <= N; k++) c.lineTo(left[k].x, left[k].y);
+        for (let k = N - 1; k >= 0; k--) c.lineTo(right[k].x, right[k].y);
+        c.closePath();
+
+        // ไล่สีเหลืองพุทธรักษาแท้: โคนส้มทองอุ่น -> กลางเหลืองสด -> ปลายเหลืองครีมสว่าง
+        const tip = evalPetal(1, 0);
+        const pg = c.createLinearGradient(0, 0, tip.x, tip.y);
+        const c0 = [clamp(Math.round(218 * shadeMult), 0, 255), clamp(Math.round(108 * shadeMult), 0, 255), clamp(Math.round(12 * shadeMult), 0, 255)];
+        const c1 = [clamp(Math.round(252 * shadeMult), 0, 255), clamp(Math.round(196 * shadeMult), 0, 255), clamp(Math.round(24 * shadeMult), 0, 255)];
+        const c2 = [clamp(Math.round(255 * (0.92 + shadeMult * 0.1)), 0, 255), clamp(Math.round(238 * (0.92 + shadeMult * 0.1)), 0, 255), clamp(Math.round(118 * shadeMult), 0, 255)];
+        const c3 = [255, 250, 196];
+        pg.addColorStop(0, rgba(c0, 0.98));
+        pg.addColorStop(0.32, rgba(c1, 0.96));
+        pg.addColorStop(0.78, rgba(c2, 0.96));
+        pg.addColorStop(1, rgba(c3, 0.98));
+        c.fillStyle = pg;
+        c.fill();
+
+        c.save();
+        c.clip();
+        // เส้นกลีบละเอียด
+        c.lineWidth = 0.7;
+        for (let vi = -3; vi <= 3; vi++) {
+          const vv = vi / 3.4;
+          c.strokeStyle = vi === 0 ? 'rgba(255, 252, 210, 0.42)' : 'rgba(255, 232, 130, 0.22)';
+          c.beginPath();
+          for (let k = 0; k <= 12; k++) {
+            const pt = evalPetal(k / 12, vv);
+            if (k === 0) c.moveTo(pt.x, pt.y); else c.lineTo(pt.x, pt.y);
+          }
+          c.stroke();
+        }
+
+        // จุดกระสีส้มแดงธรรมชาติช่วงโคน-กลางกลีบ (เอกลักษณ์ของดอกพุทธรักษาเหลือง & รูปตัวอย่าง IMG_2525_2!)
+        if (hasSpeckles) {
+          for (let sp = 0; sp < 46; sp++) {
+            const u = 0.08 + Math.pow(rng(), 1.35) * 0.68;
+            const v = (rng() * 2 - 1) * 0.72;
+            const pt = evalPetal(u, v);
+            const r = 1.0 + rng() * 1.9;
+            c.fillStyle = `rgba(${198 + Math.round(rng() * 35)}, ${42 + Math.round(rng() * 38)}, 12, ${0.42 + rng() * 0.44})`;
+            c.beginPath();
+            c.ellipse(pt.x, pt.y, r, r * (0.7 + rng() * 0.8), rng() * 3, 0, Math.PI * 2);
+            c.fill();
+          }
+        }
+
+        // กลุ่มจุด Point-Lines ละเอียดบนกลีบดอก
+        c.globalCompositeOperation = 'lighter';
+        for (let d = 0; d < 120; d++) {
+          const u = Math.pow(rng(), 0.72);
+          const v = (rng() * 2 - 1) * 0.96;
+          const pt = evalPetal(u, v);
+          const sz = 0.85 + rng() * 1.25;
+          c.fillStyle = u > 0.72
+            ? `rgba(255, 252, 214, ${0.22 + rng() * 0.5})`
+            : `rgba(255, 218, 86, ${0.18 + rng() * 0.44})`;
+          c.fillRect(pt.x, pt.y, sz, sz);
+        }
+        c.restore();
+
+        // ขอบกลีบเรืองแสง + เส้นไหม Point-Lines ฟุ้งละเอียดรอบขอบกลีบ!
+        c.save();
+        c.globalCompositeOperation = 'lighter';
+        c.strokeStyle = 'rgba(255, 248, 192, 0.62)';
+        c.lineWidth = 1.1;
+        c.stroke();
+
+        c.lineWidth = 0.55;
+        for (let h = 0; h < 42; h++) {
+          const u = 0.16 + rng() * 0.84;
+          const side = rng() < 0.5 ? -1 : 1;
+          const pt = evalPetal(u, side);
+          const outAng = Math.atan2(pt.y + len * 0.4, pt.x) + (rng() - 0.5) * 0.65;
+          const hl = 3.5 + rng() * 10.5;
+          c.strokeStyle = `rgba(255, 232, 138, ${0.18 + rng() * 0.38})`;
+          c.beginPath();
+          c.moveTo(pt.x, pt.y);
+          c.lineTo(pt.x + Math.cos(outAng) * hl, pt.y + Math.sin(outAng) * hl);
+          c.stroke();
+
+          // เก็บจุดพิกัดโลกไว้ทำเส้นแนวนอน Point-Lines
+          if (rng() < 0.45) {
+            const cosA = Math.cos(angle), sinA = Math.sin(angle);
+            scanPts.push({
+              x: px0 + pt.x * cosA - pt.y * sinA,
+              y: py0 + pt.x * sinA + pt.y * cosA
+            });
+          }
+        }
+        c.restore();
+
+        c.restore();
+      }
+
+      // วาดลำต้นหลักสีเขียวชุ่มน้ำ
+      function drawMainStalk(hgt, thick) {
+        c.save();
+        const sg = c.createLinearGradient(cx - thick, baseY, cx + thick, baseY - hgt);
+        sg.addColorStop(0, '#1f5a29');
+        sg.addColorStop(0.5, '#4b9e46');
+        sg.addColorStop(1, '#84cc58');
+        c.strokeStyle = sg;
+        c.lineWidth = thick;
+        c.lineCap = 'round';
+        c.beginPath();
+        c.moveTo(cx, baseY);
+        c.quadraticCurveTo(cx - 5, baseY - hgt * 0.5, cx + 2, baseY - hgt);
+        c.stroke();
+
+        c.globalCompositeOperation = 'lighter';
+        c.strokeStyle = 'rgba(205, 255, 165, 0.38)';
+        c.lineWidth = thick * 0.25;
+        c.beginPath();
+        c.moveTo(cx + thick * 0.2, baseY);
+        c.quadraticCurveTo(cx - 3, baseY - hgt * 0.5, cx + 3, baseY - hgt);
+        c.stroke();
+        c.restore();
+      }
+
+      // ---- ระยะที่ 1: แตกหน่อและใบอ่อนสีเขียวสด ----
+      if (stageLevel === 1) {
+        drawMainStalk(95, 9);
+        drawCannaLeaf(cx - 4, baseY - 12, -0.58, 122, 34, -0.45, 0.85);
+        drawCannaLeaf(cx + 4, baseY - 14,  0.54, 128, 36,  0.48, 0.92);
+        drawCannaLeaf(cx,     baseY - 24, -0.06, 118, 28,  0.15, 1.06);
+      }
+
+      // ---- ระยะที่ 2: ต้นสูงขึ้น ใบแผ่กว้าง + มีช่อดอกตูมสีเหลืองทอง ----
+      if (stageLevel === 2) {
+        drawCannaLeaf(cx - 8, baseY - 30, -0.82, 175, 48, -0.55, 0.78);
+        drawCannaLeaf(cx + 8, baseY - 34,  0.76, 182, 50,  0.58, 0.82);
+        drawMainStalk(225, 11);
+        drawCannaLeaf(cx - 5, baseY - 96, -0.44, 152, 42, -0.35, 0.98);
+        drawCannaLeaf(cx + 5, baseY - 102, 0.42, 146, 40,  0.38, 1.02);
+
+        // ช่อดอกตูมสีเหลืองทองกำลังจะผลิบานที่ยอดก้าน
+        const bx = cx + 2, by = baseY - 222;
+        const glow = c.createRadialGradient(bx, by - 36, 4, bx, by - 36, 78);
+        glow.addColorStop(0, 'rgba(255, 214, 78, 0.36)');
+        glow.addColorStop(1, 'rgba(0,0,0,0)');
+        c.fillStyle = glow;
+        c.beginPath();
+        c.arc(bx, by - 36, 78, 0, Math.PI * 2);
+        c.fill();
+
+        // กาบหุ้มดอกสีเขียวอมเหลือง
+        drawCannaLeaf(bx - 2, by + 6, -0.18, 56, 14, -0.15, 1.05);
+        drawCannaLeaf(bx + 2, by + 6,  0.22, 52, 13,  0.18, 1.05);
+
+        // กลีบตูมสีเหลืองทองห่อรวมกัน
+        drawCannaPetal(bx, by - 8, -0.14, 72, 20, 1.5, 0.88, true);
+        drawCannaPetal(bx, by - 8,  0.14, 74, 21, 1.5, 0.94, true);
+        drawCannaPetal(bx, by - 10, 0.00, 82, 22, 1.8, 1.05, true);
+      }
+
+      // ---- ระยะที่ 3: ดอกพุทธรักษาสีเหลืองทอง 1 ดอกบานเต็มที่! (Hero Point-Lines Bloom) ----
+      if (stageLevel === 3) {
+        // ใบหลังคู่ใหญ่
+        drawCannaLeaf(cx - 10, baseY - 26, -0.88, 198, 54, -0.62, 0.74);
+        drawCannaLeaf(cx + 10, baseY - 30,  0.84, 204, 56,  0.62, 0.78);
+
+        // ลำต้นแข็งแรงชูยอดดอก
+        drawMainStalk(262, 12.5);
+
+        // ใบคู่บนโอบรับช่อดอก
+        drawCannaLeaf(cx - 6, baseY - 110, -0.52, 174, 48, -0.40, 0.94);
+        drawCannaLeaf(cx + 6, baseY - 118,  0.48, 168, 46,  0.42, 0.98);
+
+        const fx = cx + 2;
+        const fy = baseY - 268;
+
+        // ออร่าแสงทองฟุ้งรอบดอกพุทธรักษา
+        const aura = c.createRadialGradient(fx, fy - 32, 10, fx, fy - 32, 165);
+        aura.addColorStop(0, 'rgba(255, 224, 92, 0.42)');
+        aura.addColorStop(0.5, 'rgba(255, 176, 48, 0.16)');
+        aura.addColorStop(1, 'rgba(0,0,0,0)');
+        c.fillStyle = aura;
+        c.beginPath();
+        c.arc(fx, fy - 32, 165, 0, Math.PI * 2);
+        c.fill();
+
+        // ดอกตูมเล็กข้างๆ ที่โคนช่อ (เหมือนดอกพุทธรักษาจริงที่มีดอกตูมเคียงดอกบาน)
+        drawCannaLeaf(fx + 6, fy + 26, 0.42, 54, 13, 0.2, 1.05);
+        drawCannaPetal(fx + 14, fy + 10, 0.62, 62, 16, 1.4, 0.85, false);
+
+        // กลีบเลี้ยงสีเขียวอมทองใต้โคนดอก
+        drawCannaLeaf(fx - 4, fy + 16, -0.45, 50, 13, -0.2, 1.05);
+
+        // ดอกพุทธรักษาหลัก 1 ดอก (กลีบกว้างพลิ้วซ้อนกัน 6 กลีบอย่างสมจริง!)
+        // 1) กลีบหลังคู่บนแผ่สูง
+        drawCannaPetal(fx, fy, -0.56, 124, 42, 4.2, 0.84, true);
+        drawCannaPetal(fx, fy,  0.54, 128, 44, 4.5, 0.88, true);
+        // 2) กลีบยอดกลางใหญ่เด่น (จุดโฟกัสหลัก)
+        drawCannaPetal(fx, fy - 4, -0.04, 140, 48, 5.2, 1.04, true);
+        // 3) กลีบข้างซ้าย-ขวาโค้งแผ่กว้าง
+        drawCannaPetal(fx - 4, fy + 4, -1.24, 114, 38, 4.0, 0.94, true);
+        drawCannaPetal(fx + 4, fy + 4,  1.22, 116, 38, 4.0, 0.96, true);
+        // 4) กลีบปากล่างม้วนลงด้านหน้าพร้อมลายกระส้มแดงชัด (Labellum ของพุทธรักษา!)
+        drawCannaPetal(fx, fy + 10, 2.95, 96, 36, 3.8, 1.02, true);
+
+        // เกสรเรืองแสงตรงกลางดอก
+        c.save();
+        c.globalCompositeOperation = 'lighter';
+        const coreG = c.createRadialGradient(fx, fy - 8, 2, fx, fy - 8, 34);
+        coreG.addColorStop(0, 'rgba(255, 252, 215, 0.96)');
+        coreG.addColorStop(0.45, 'rgba(255, 198, 56, 0.55)');
+        coreG.addColorStop(1, 'rgba(0,0,0,0)');
+        c.fillStyle = coreG;
+        c.beginPath();
+        c.arc(fx, fy - 8, 34, 0, Math.PI * 2);
+        c.fill();
+
+        for (let st = 0; st < 28; st++) {
+          const a = -Math.PI * 0.5 + (rng() - 0.5) * 1.4;
+          const len = 16 + rng() * 26;
+          const ex = fx + Math.cos(a) * len;
+          const ey = fy - 4 + Math.sin(a) * len;
+          c.strokeStyle = `rgba(255, 232, 118, ${0.42 + rng() * 0.45})`;
+          c.lineWidth = 1.0;
+          c.beginPath();
+          c.moveTo(fx, fy);
+          c.quadraticCurveTo((fx + ex) * 0.5, ey + 6, ex, ey);
+          c.stroke();
+
+          c.fillStyle = '#fff9d6';
+          c.beginPath();
+          c.arc(ex, ey, 1.3 + rng() * 1.2, 0, Math.PI * 2);
+          c.fill();
+        }
+        c.restore();
+      }
+
+      // เติมเส้นแนวนอนบางๆ (Signature Point-Lines Scan แบบรูป IMG_2525_2!)
+      if (scanPts.length > 6) {
+        c.save();
+        c.globalCompositeOperation = 'lighter';
+        c.lineWidth = 0.48;
+        for (let i = 0; i < 42; i++) {
+          const p = scanPts[Math.floor(rng() * scanPts.length)];
+          const dx = (rng() - 0.5) * 105;
+          c.strokeStyle = 'rgba(255, 246, 200, 0.11)';
+          c.beginPath();
+          c.moveTo(p.x, p.y);
+          c.lineTo(p.x + dx, p.y);
+          c.stroke();
+        }
+        c.restore();
+      }
+
+      return { img: off, w: Wb, h: Hb, cx, baseY };
+    }
+
+    // =========================================================================
+    // 5. จัดเตรียมฉากและละอองแสง
+    // =========================================================================
+    function initScene() {
+      DPR = Math.min(window.devicePixelRatio || 1, 1.5);
+      W = window.innerWidth;
+      H = window.innerHeight;
+      canvas.width = Math.floor(W * DPR);
+      canvas.height = Math.floor(H * DPR);
+      ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+
+      if (!potSprite) {
+        potSprite = bakeTerracottaPot();
+        plantSprites = [
+          bakeCannaStage(1),
+          bakeCannaStage(2),
+          bakeCannaStage(3)
+        ];
+      }
+
+      dustMotes = [];
+      for (let i = 0; i < 52; i++) {
+        dustMotes.push({
+          x: rand(0, W),
+          y: rand(0, H),
+          r: rand(0.9, 2.4),
+          vx: rand(-8, 8),
+          vy: rand(-11, -3),
+          isStar: i % 5 === 0,
+          phase: rand(0, Math.PI * 2),
+          speed: rand(1.4, 3.2)
+        });
+      }
+    }
+
+    // =========================================================================
+    // 6. ฟังก์ชันวาดฉากที่ 1: ซองจดหมายเรียบๆ เรืองแสงในไฟสลัว
+    // =========================================================================
+    let envBounds = { x: 0, y: 0, w: 0, h: 0 };
+
+    function drawDimWarmBackground(t) {
+      // พื้นหลังมืดอุ่นสลัวเหมือนห้องอบอุ่นเปิดโคมไฟดวงเดียว
+      const bg = ctx.createRadialGradient(W * 0.5, H * 0.36, 16, W * 0.5, H * 0.48, Math.max(W, H) * 0.85);
+      bg.addColorStop(0, '#2a1d14');
+      bg.addColorStop(0.45, '#140e0c');
+      bg.addColorStop(1, '#070507');
+      ctx.fillStyle = bg;
+      ctx.fillRect(0, 0, W, H);
+
+      // ลำแสงโคมไฟสลัวส่องลงมาจากด้านบน
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      const lamp = ctx.createRadialGradient(W * 0.5, -H * 0.04, 10, W * 0.5, H * 0.32, Math.max(W, H) * 0.58);
+      const breathe = 0.92 + 0.08 * Math.sin(t * 1.1);
+      lamp.addColorStop(0, `rgba(255, 214, 132, ${0.24 * breathe})`);
+      lamp.addColorStop(0.42, `rgba(255, 182, 92, ${0.09 * breathe})`);
+      lamp.addColorStop(1, 'rgba(0, 0, 0, 0)');
+      ctx.fillStyle = lamp;
+      ctx.beginPath();
+      ctx.moveTo(W * 0.34, 0);
+      ctx.lineTo(W * 0.66, 0);
+      ctx.lineTo(W * 0.98, H);
+      ctx.lineTo(W * 0.02, H);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+    }
+
+    function drawEnvelopeScene(t, openProg) {
+      const ew = Math.min(W * 0.74, 320);
+      const eh = ew * 0.65;
+      const cx = W * 0.5;
+      const floatY = Math.sin(t * 1.7) * 5 * (1 - openProg);
+      const cy = H * 0.45 + floatY;
+      const x0 = cx - ew * 0.5;
+      const y0 = cy - eh * 0.5;
+
+      envBounds = { x: x0 - 24, y: y0 - 24, w: ew + 48, h: eh + 48 };
+
+      ctx.save();
+
+      // ออร่าเรืองแสงสีทองอบอุ่นรอบซองจดหมาย
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      const glowR = ew * (0.95 + openProg * 0.55);
+      const glow = ctx.createRadialGradient(cx, cy, ew * 0.12, cx, cy, glowR);
+      glow.addColorStop(0, `rgba(255, 224, 148, ${0.32 + openProg * 0.42})`);
+      glow.addColorStop(0.55, `rgba(255, 186, 88, ${0.14 + openProg * 0.22})`);
+      glow.addColorStop(1, 'rgba(0, 0, 0, 0)');
+      ctx.fillStyle = glow;
+      ctx.beginPath();
+      ctx.arc(cx, cy, glowR, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+
+      // เงาตกกระทบด้านล่างซอง
+      ctx.fillStyle = 'rgba(0, 0, 0, 0.48)';
+      ctx.beginPath();
+      ctx.ellipse(cx, y0 + eh + 24, ew * 0.46, 12, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // ด้านในซองจดหมาย (เห็นเมื่อฝาพับเปิด)
+      ctx.fillStyle = '#d4c3a3';
+      ctx.beginPath();
+      ctx.roundRect(x0, y0, ew, eh, 12);
+      ctx.fill();
+
+      // กระดาษจดหมายด้านในค่อยๆ เลื่อนโผล่ขึ้นพร้อมแสงทองตอนเปิดซอง
+      if (openProg > 0.15) {
+        const paperP = easeOutCubic(clamp((openProg - 0.15) / 0.85, 0, 1));
+        const py = y0 + 10 - paperP * (eh * 0.56);
+        const pw = ew * 0.86;
+        const ph = eh * 0.78;
+        ctx.save();
+        ctx.fillStyle = '#fffaf0';
+        ctx.beginPath();
+        ctx.roundRect(cx - pw * 0.5, py, pw, ph, 8);
+        ctx.fill();
+        ctx.strokeStyle = 'rgba(232, 196, 118, 0.7)';
+        ctx.lineWidth = 1.2;
+        ctx.stroke();
+
+        // เส้นลายจดหมายบางๆ
+        ctx.strokeStyle = 'rgba(186, 152, 102, 0.35)';
+        ctx.lineWidth = 1.5;
+        for (let i = 0; i < 4; i++) {
+          const ly = py + 24 + i * 16;
+          ctx.beginPath();
+          ctx.moveTo(cx - pw * 0.34, ly);
+          ctx.lineTo(cx + pw * (i === 3 ? 0.12 : 0.34), ly);
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
+
+      // ตัวซองด้านหน้า (กระดาษครีมอุ่นเรียบหรู)
+      const bodyG = ctx.createLinearGradient(x0, y0, x0, y0 + eh);
+      bodyG.addColorStop(0, '#fbf3e2');
+      bodyG.addColorStop(1, '#e8d7ba');
+      ctx.fillStyle = bodyG;
+
+      // พับข้างซ้าย-ขวา-ล่าง
+      ctx.beginPath();
+      ctx.moveTo(x0, y0 + 10);
+      ctx.lineTo(cx, cy + eh * 0.08);
+      ctx.lineTo(x0 + ew, y0 + 10);
+      ctx.lineTo(x0 + ew, y0 + eh - 12);
+      ctx.quadraticCurveTo(x0 + ew, y0 + eh, x0 + ew - 12, y0 + eh);
+      ctx.lineTo(x0 + 12, y0 + eh);
+      ctx.quadraticCurveTo(x0, y0 + eh, x0, y0 + eh - 12);
+      ctx.closePath();
+      ctx.fill();
+
+      // เส้นขอบพับซองบางๆ
+      ctx.strokeStyle = 'rgba(176, 138, 86, 0.35)';
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.moveTo(x0 + 4, y0 + eh - 4);
+      ctx.lineTo(cx - ew * 0.1, cy + eh * 0.02);
+      ctx.moveTo(x0 + ew - 4, y0 + eh - 4);
+      ctx.lineTo(cx + ew * 0.1, cy + eh * 0.02);
+      ctx.stroke();
+
+      // ฝาซองด้านบน (พับพลิกเปิดขึ้นด้านบนอย่างนุ่มนวล)
+      const flapAngle = easeInOutCubic(clamp(openProg * 1.45, 0, 1));
+      const flapTipY = lerp(cy + eh * 0.12, y0 - eh * 0.48, flapAngle);
+
+      ctx.save();
+      const flapG = ctx.createLinearGradient(x0, y0, x0, flapTipY);
+      flapG.addColorStop(0, '#fffaf0');
+      flapG.addColorStop(1, flapAngle > 0.5 ? '#e2cfa8' : '#efe0c4');
+      ctx.fillStyle = flapG;
+      ctx.beginPath();
+      ctx.moveTo(x0 + 2, y0 + 4);
+      ctx.lineTo(cx, flapTipY);
+      ctx.lineTo(x0 + ew - 2, y0 + 4);
+      ctx.closePath();
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(196, 154, 92, 0.45)';
+      ctx.lineWidth = 1.2;
+      ctx.stroke();
+      ctx.restore();
+
+      // ขอบซองเรืองแสงสีทองอ่อนๆ
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.strokeStyle = `rgba(255, 226, 152, ${0.42 + 0.16 * Math.sin(t * 2.2)})`;
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.roundRect(x0, y0, ew, eh, 12);
+      ctx.stroke();
+      ctx.restore();
+
+      // ตราครั่งสีทอง-อำพันเรียบๆ ตรงกลางฝาซอง (จางหายตอนเปิด)
+      if (openProg < 0.45) {
+        const sealAlpha = 1 - openProg / 0.45;
+        const sy = cy + eh * 0.06;
+        ctx.save();
+        ctx.globalAlpha = sealAlpha;
+        const sealG = ctx.createRadialGradient(cx - 4, sy - 4, 2, cx, sy, 18);
+        sealG.addColorStop(0, '#ffe394');
+        sealG.addColorStop(0.65, '#d48d2c');
+        sealG.addColorStop(1, '#8c5114');
+        ctx.fillStyle = sealG;
+        ctx.beginPath();
+        ctx.arc(cx, sy, 17, 0, Math.PI * 2);
+        ctx.fill();
+
+        // หัวใจจิ๋วบนตราครั่ง
+        ctx.fillStyle = '#fff5d6';
+        const hs = 6.2;
+        ctx.beginPath();
+        ctx.moveTo(cx, sy + hs * 0.7);
+        ctx.bezierCurveTo(cx - hs * 1.3, sy - hs * 0.2, cx - hs * 0.7, sy - hs * 1.1, cx, sy - hs * 0.3);
+        ctx.bezierCurveTo(cx + hs * 0.7, sy - hs * 1.1, cx + hs * 1.3, sy - hs * 0.2, cx, sy + hs * 0.7);
+        ctx.fill();
+        ctx.restore();
+      }
+
+      ctx.restore();
+    }
+
+    // =========================================================================
+    // 7. ฟังก์ชันวาดฉากที่ 2: กระถางใบใหญ่ + บัวรดน้ำ + ดอกพุทธรักษา Point-Lines
+    // =========================================================================
+    function drawWateringCan(x, y, tiltAngle, alpha) {
+      if (alpha <= 0.01) return;
+      const sc = clamp(Math.min(W, H) / 420, 0.72, 1.15);
+
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.rotate(tiltAngle);
+      ctx.scale(sc, sc);
+      ctx.globalAlpha = alpha;
+
+      // พวยบัวรดน้ำ
+      ctx.strokeStyle = '#6ec4f0';
+      ctx.lineWidth = 8;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(-22, 4);
+      ctx.lineTo(-64, -18);
+      ctx.stroke();
+
+      // ฝักบัวปลายพวย
+      ctx.fillStyle = '#a8e2ff';
+      ctx.save();
+      ctx.translate(-66, -19);
+      ctx.rotate(-0.48);
+      ctx.beginPath();
+      ctx.ellipse(0, 0, 5, 11, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+
+      // หูจับ
+      ctx.strokeStyle = '#4898c8';
+      ctx.lineWidth = 6;
+      ctx.beginPath();
+      ctx.arc(24, -2, 18, -Math.PI * 0.55, Math.PI * 0.55);
+      ctx.stroke();
+
+      // ตัวถังบัวรดน้ำสีฟ้าละมุน
+      const cg = ctx.createLinearGradient(-24, -24, 24, 24);
+      cg.addColorStop(0, '#7ed2fa');
+      cg.addColorStop(0.55, '#3b8ec4');
+      cg.addColorStop(1, '#205d8c');
+      ctx.fillStyle = cg;
+      ctx.beginPath();
+      ctx.roundRect(-26, -24, 52, 48, 10);
+      ctx.fill();
+
+      ctx.strokeStyle = 'rgba(220, 248, 255, 0.55)';
+      ctx.lineWidth = 1.4;
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    function drawPotAndCannaScene(dt, t) {
+      // สเกลกระถางให้ใหญ่เต็มตาช่วงล่างจอ (และค่อยๆ ถอยสเกลลงเล็กน้อยเมื่อต้นพุทธรักษาสูงขึ้นจนบานเต็มที่)
+      const potTargetW = Math.min(W * 0.80, H * 0.44, 340);
+      const shrinkForBloom = lerp(1.0, 0.72, clamp((displayGrowth - 1.0) / 2.0, 0, 1));
+      const potScale = (potTargetW / 290) * shrinkForBloom;
+
+      // เด้งเบาๆ เวลารดน้ำ
+      let bounceSx = 1, bounceSy = 1;
+      if (potBounceT < 1) {
+        const b = Math.sin(potBounceT * Math.PI);
+        bounceSx = 1 + b * 0.045;
+        bounceSy = 1 - b * 0.045;
+      }
+
+      const cx = W * 0.5;
+      const potRimY = lerp(H * 0.59, H * 0.67, clamp((displayGrowth - 0.6) / 2.4, 0, 1));
+
+      // แสงทองแผ่ออกด้านหลังเมื่อดอกพุทธรักษาบานเต็มที่ (Stage 3)
+      if (displayGrowth > 2.05) {
+        const glowP = clamp((displayGrowth - 2.05) / 0.95, 0, 1);
+        ctx.save();
+        ctx.globalCompositeOperation = 'lighter';
+        const rad = Math.min(W, H) * (0.48 + 0.06 * Math.sin(t * 1.8));
+        const g = ctx.createRadialGradient(cx, potRimY - 190 * potScale, 12, cx, potRimY - 190 * potScale, rad);
+        g.addColorStop(0, `rgba(255, 224, 102, ${0.34 * glowP})`);
+        g.addColorStop(0.5, `rgba(255, 178, 56, ${0.12 * glowP})`);
+        g.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx.fillStyle = g;
+        ctx.beginPath();
+        ctx.arc(cx, potRimY - 190 * potScale, rad, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+
+      // 1) วาดกระถางดินเผาด้านล่าง
+      ctx.save();
+      ctx.translate(cx, potRimY);
+      ctx.scale(potScale * bounceSx, potScale * bounceSy);
+      ctx.drawImage(potSprite.img, -potSprite.cx, -potSprite.rimY, potSprite.w, potSprite.h);
+      ctx.restore();
+
+      // 2) วาดต้นและดอกพุทธรักษา (ค่อยๆ โตต่อเนื่องจาก displayGrowth: 0 -> 1 -> 2 -> 3)
+      if (displayGrowth > 0.02) {
+        const sway = Math.sin(t * 1.3) * 0.022;
+        const plantScaleBase = potScale * 1.06;
+
+        function drawStageSprite(idx, alpha, growScale) {
+          if (alpha <= 0.01 || growScale <= 0.01) return;
+          const sp = plantSprites[idx];
+          ctx.save();
+          ctx.translate(cx, potRimY + 6 * potScale);
+          ctx.rotate(sway);
+          ctx.scale(plantScaleBase * growScale, plantScaleBase * growScale);
+          ctx.globalAlpha = alpha;
+          ctx.drawImage(sp.img, -sp.cx, -sp.baseY, sp.w, sp.h);
+          ctx.restore();
+        }
+
+        if (displayGrowth <= 1.0) {
+          const p = easeOutBack(clamp(displayGrowth, 0, 1));
+          drawStageSprite(0, clamp(displayGrowth * 1.4, 0, 1), p);
+        } else if (displayGrowth <= 2.0) {
+          const t12 = clamp(displayGrowth - 1.0, 0, 1);
+          const e = easeInOutCubic(t12);
+          drawStageSprite(0, 1 - e, 1 + e * 0.16);
+          drawStageSprite(1, e, 0.72 + 0.28 * easeOutBack(t12));
+        } else {
+          const t23 = clamp(displayGrowth - 2.0, 0, 1);
+          const e = easeInOutCubic(t23);
+          drawStageSprite(1, 1 - e, 1 + e * 0.10);
+          drawStageSprite(2, e, 0.78 + 0.22 * easeOutBack(t23));
+        }
+      }
+
+      // 3) วาดหยดน้ำตอนกำลังรดน้ำ
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      for (let i = waterDrops.length - 1; i >= 0; i--) {
+        const d = waterDrops[i];
+        d.x += d.vx * dt;
+        d.y += d.vy * dt;
+        d.vy += 680 * dt;
+        if (d.y >= d.targetY) {
+          // แตกเป็นละอองประกายเมื่อตกถึงดิน
+          for (let k = 0; k < 2; k++) {
+            bloomSparks.push({
+              x: d.x, y: d.targetY,
+              vx: rand(-45, 45), vy: rand(-68, -22),
+              r: rand(1.4, 2.6), hue: rand(192, 212), alpha: 0.9
+            });
+          }
+          waterDrops.splice(i, 1);
+          continue;
+        }
+        ctx.fillStyle = `rgba(155, 226, 255, ${d.alpha})`;
+        ctx.beginPath();
+        ctx.ellipse(d.x, d.y, d.r * 0.75, d.r * 1.5, 0.15, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+
+      // 4) บัวรดน้ำบินเข้ามาเอียงเทน้ำแล้วหายไปอย่างนุ่มนวล
+      if (pourT < 1) {
+        const p = pourT;
+        let canAlpha = 1;
+        let tilt = -0.58;
+        let offsetX = 0;
+
+        if (p < 0.22) {
+          const q = easeOutCubic(p / 0.22);
+          canAlpha = q;
+          tilt = lerp(0, -0.58, q);
+          offsetX = lerp(45, 0, q);
+        } else if (p > 0.76) {
+          const q = (p - 0.76) / 0.24;
+          canAlpha = 1 - q;
+          tilt = lerp(-0.58, 0, q);
+          offsetX = lerp(0, 35, q);
+        } else {
+          // ปล่อยหยดน้ำต่อเนื่องช่วงกำลังเท
+          if (Math.random() < 0.65) {
+            const canX = cx + 106 * potScale + offsetX;
+            const canY = potRimY - 120 * potScale;
+            waterDrops.push({
+              x: canX - 58 * clamp(Math.min(W, H) / 420, 0.72, 1.15) + rand(-8, 8),
+              y: canY + 4 + rand(-4, 4),
+              vx: rand(-35, -8),
+              vy: rand(60, 120),
+              r: rand(2.4, 3.8),
+              targetY: potRimY + rand(-6, 8),
+              alpha: 0.92
+            });
+          }
+        }
+
+        const canX = cx + 106 * potScale + offsetX;
+        const canY = potRimY - 120 * potScale;
+        drawWateringCan(canX, canY, tilt, canAlpha);
+      }
+    }
+
+    // ประกายดาว 4 แฉก
+    function drawSparkleStar(x, y, r, color, alpha) {
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.globalAlpha = alpha;
+      ctx.fillStyle = color;
+      ctx.beginPath();
+      ctx.moveTo(0, -r * 2.6);
+      ctx.quadraticCurveTo(0, 0, r * 2.6, 0);
+      ctx.quadraticCurveTo(0, 0, 0, r * 2.6);
+      ctx.quadraticCurveTo(0, 0, -r * 2.6, 0);
+      ctx.quadraticCurveTo(0, 0, 0, -r * 2.6);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    function spawnBloomBurst(cx, cy, count) {
+      for (let i = 0; i < count; i++) {
+        const a = rand(0, Math.PI * 2);
+        const spd = rand(30, 130);
+        bloomSparks.push({
+          x: cx + rand(-24, 24),
+          y: cy + rand(-24, 24),
+          vx: Math.cos(a) * spd,
+          vy: Math.sin(a) * spd - 24,
+          r: rand(1.6, 3.4),
+          hue: rand(40, 56),
+          alpha: 1
+        });
+      }
+    }
+
+    // =========================================================================
+    // 8. การควบคุมการเปลี่ยนฉากแบบเส้นตรง (1 -> 2 -> 3)
+    // =========================================================================
+    function openEnvelope() {
+      if (scene !== 'ENVELOPE') return;
+      ensureAudio();
+      playEnvelopeOpenSound();
+      scene = 'ENVELOPE_OPENING';
+      envOpenT = 0;
+      scene1UI.classList.add('hide');
+
+      setTimeout(() => {
+        lightFlash.classList.add('burst');
+      }, 650);
+
+      setTimeout(() => {
+        scene = 'POT';
+        scene2UI.classList.add('show');
+        lightFlash.classList.remove('burst');
+      }, 1250);
+    }
+
+    canvas.addEventListener('pointerdown', (e) => {
+      if (scene === 'ENVELOPE') {
+        // แตะที่ซอง (หรือพื้นที่ใกล้เคียงซองเพื่อให้ป๊ากดง่ายที่สุด!)
+        const x = e.clientX, y = e.clientY;
+        const inZone =
+          x >= envBounds.x - 40 && x <= envBounds.x + envBounds.w + 40 &&
+          y >= envBounds.y - 40 && y <= envBounds.y + envBounds.h + 120;
+        if (inZone) openEnvelope();
+      }
+    });
+
+    waterBtn.addEventListener('click', () => {
+      if (scene !== 'POT' || isPouring || waterStage >= 3) return;
+      ensureAudio();
+      isPouring = true;
+      pourT = 0;
+      waterBtn.disabled = true;
+
+      const nextStage = waterStage + 1;
+      playWaterSound(nextStage);
+
+      // หน่วงจังหวะให้น้ำลงดินก่อนแล้วค่อยๆ แตกยอดโต
+      setTimeout(() => {
+        waterStage = nextStage;
+        potBounceT = 0;
+        dots[waterStage - 1].classList.add('filled');
+
+        if (waterStage === 1) {
+          waterStatus.textContent = 'ใบเริ่มแตกออกมาแล้ว อีก 2 ครั้งนะป๊า';
+        } else if (waterStage === 2) {
+          waterStatus.textContent = 'ดอกตูมมาแล้ว! รดน้ำอีกแค่ครั้งเดียวครับ';
+        } else if (waterStage === 3) {
+          waterStatus.textContent = 'ดอกพุทธรักษาบานแล้ว 💛 กำลังเปิดจดหมาย...';
+          waterBtn.style.opacity = '0';
+          waterBtn.style.pointerEvents = 'none';
+          spawnBloomBurst(W * 0.5, H * 0.42, 34);
+
+          // ค้างให้ป๊าชมดอกพุทธรักษาเหลืองทอง 2.4 วินาที แล้วเปิดหน้าจดหมายพร้อมแสงและเสียง
+          toLetterTimer = setTimeout(() => {
+            lightFlash.classList.add('burst');
+            setTimeout(() => {
+              scene = 'LETTER';
+              scene2UI.classList.remove('show');
+              scene3UI.classList.add('show');
+              scene3UI.scrollTop = 0;
+              lightFlash.classList.remove('burst');
+              startLetterMusic();
+            }, 650);
+          }, 2350);
+        }
+      }, 420);
+
+      setTimeout(() => {
+        isPouring = false;
+        if (waterStage < 3) waterBtn.disabled = false;
+      }, 1150);
+    });
+
+    soundToggle.addEventListener('click', () => {
+      soundOn = !soundOn;
+      soundToggle.textContent = soundOn ? '🔊' : '🔇';
+      soundToggle.classList.toggle('muted', !soundOn);
+      if (!soundOn) {
+        stopLetterMusic();
+      } else {
+        ensureAudio();
+        if (scene === 'LETTER') startLetterMusic();
+      }
+    });
+
+    replayLink.addEventListener('click', () => {
+      clearTimeout(toLetterTimer);
+      stopLetterMusic();
+      scene3UI.classList.remove('show');
+      scene2UI.classList.remove('show');
+      scene1UI.classList.remove('hide');
+
+      waterStage = 0;
+      displayGrowth = 0;
+      isPouring = false;
+      pourT = 1;
+      potBounceT = 1;
+      dots.forEach(d => d.classList.remove('filled'));
+      waterBtn.disabled = false;
+      waterBtn.style.opacity = '1';
+      waterBtn.style.pointerEvents = 'auto';
+      waterStatus.textContent = 'กดรดน้ำให้ครบ 3 ครั้งนะป๊า';
+
+      scene = 'ENVELOPE';
+      envOpenT = 0;
+    });
+
+    // =========================================================================
+    // 9. MAIN 60 FPS RENDER LOOP
+    // =========================================================================
+    let lastNow = performance.now();
+
+    function animate(now) {
+      const dt = Math.min(0.05, (now - lastNow) * 0.001);
+      lastNow = now;
+      const t = now * 0.001;
+
+      if (scene === 'ENVELOPE_OPENING') {
+        envOpenT = Math.min(1, envOpenT + dt * 1.15);
+      }
+      if (pourT < 1) {
+        pourT = Math.min(1, pourT + dt * 0.92);
+      }
+      if (potBounceT < 1) {
+        potBounceT = Math.min(1, potBounceT + dt * 2.8);
+      }
+      // ไล่ค่าการเติบโตของดอกพุทธรักษาอย่างนุ่มนวล
+      displayGrowth += (waterStage - displayGrowth) * Math.min(1, dt * 3.4);
+
+      // 1) พื้นหลังไฟสลัวอบอุ่น
+      drawDimWarmBackground(t);
+
+      // 2) วาดฉากตามสถานะ
+      if (scene === 'ENVELOPE' || scene === 'ENVELOPE_OPENING') {
+        drawEnvelopeScene(t, envOpenT);
+      } else if (scene === 'POT' || scene === 'LETTER') {
+        // ในฉากที่ 3 ยังคงดอกพุทธรักษาเรืองแสงจางๆ เป็นพื้นหลังอบอุ่นอยู่ใต้หน้าจดหมาย
+        ctx.save();
+        if (scene === 'LETTER') ctx.globalAlpha = 0.28;
+        drawPotAndCannaScene(dt, t);
+        ctx.restore();
+      }
+
+      // 3) ประกายแสงจากการรดน้ำและตอนดอกไม้บาน
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      for (let i = bloomSparks.length - 1; i >= 0; i--) {
+        const sp = bloomSparks[i];
+        sp.x += sp.vx * dt;
+        sp.y += sp.vy * dt;
+        sp.alpha -= dt * 0.85;
+        if (sp.alpha <= 0) { bloomSparks.splice(i, 1); continue; }
+        drawSparkleStar(sp.x, sp.y, sp.r, `hsl(${sp.hue}, 96%, 80%)`, clamp(sp.alpha, 0, 1));
+      }
+      ctx.restore();
+
+      // 4) ละอองแสงสีทองลอยละมุนทั่วทุกฉาก
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      for (const m of dustMotes) {
+        m.x += (m.vx + Math.sin(t * 0.9 + m.phase) * 5) * dt;
+        m.y += m.vy * dt;
+        if (m.y < -12) { m.y = H + 12; m.x = rand(0, W); }
+        if (m.x < -12) m.x = W + 12;
+        if (m.x > W + 12) m.x = -12;
+
+        const tw = 0.22 + 0.78 * Math.pow(0.5 + 0.5 * Math.sin(t * m.speed + m.phase), 2);
+        if (m.isStar) {
+          drawSparkleStar(m.x, m.y, m.r * 1.15, '#ffe7a6', tw * 0.78);
+        } else {
+          ctx.fillStyle = `rgba(255, 224, 142, ${tw * 0.65})`;
+          ctx.beginPath();
+          ctx.arc(m.x, m.y, m.r, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+      ctx.restore();
+
+      requestAnimationFrame(animate);
+    }
+
+    window.addEventListener('resize', initScene);
+    initScene();
+    initMemoryOrbs();
+    requestAnimationFrame(animate);
+  </script>
+</body>
+</html>
